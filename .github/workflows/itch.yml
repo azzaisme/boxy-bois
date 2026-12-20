@@ -49,5 +49,15 @@ jobs:
           done
           for target in "${channels[@]}"; do
             [[ "$target" == *:* ]] || target="$target:html5"
-            "$RUNNER_TEMP/itch/butler" push dist "$target" --userversion "$GITHUB_SHA"
+            "$RUNNER_TEMP/itch/butler" push dist "$target" --userversion "$GITHUB_SHA" --if-changed
+            for delay in 4 8 15 30 45; do
+              sleep "$delay"
+              report=$("$RUNNER_TEMP/itch/butler" status "$target")
+              printf '%s\n' "$report"
+              if ! grep -Eiq 'processing|pending build [0-9]+|queued|building' <<< "$report"; then break; fi
+            done
+            if grep -Eiq 'processing|pending build [0-9]+|queued|building|failed' <<< "$report"; then
+              echo 'Check itch.io build status'
+              exit 1
+            fi
           done
