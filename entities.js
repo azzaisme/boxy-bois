@@ -15,6 +15,8 @@ const configs={
 }
 const cyan=0x58ffff,amber=0xffb52a,fire=0xff5931,ice=0xa1e8ff,purple=0xca7dff
 // Drive ratio, recharge ratio, boost strike, dash strike and slam force.
+export const armorColors=[0x52f4ff,0xffb127,0xcc8aff]
+const strikes=['boost','dash','slam']
 const motors=[
  [1,1,0,55,43],[1.16,.89,28,42,32],[.85,1.14,45,59,55],
  [1.06,.96,10,50,40],[.95,1.05,18,49,41],[1,1,0,54,42],
@@ -65,7 +67,28 @@ export class Game{
   this.struck=new Set()
   this.queue=schedule(++this.wave,this.run);this.clock=this.clear=0;this.status='play'
   this.enemies=[];this.bolts=[];this.rings=[];this.loot=[];this.effects=[];this.delayed=[]
+  this.breaks=0;this.bufferedForm=null
   if(this.run){initMission(this);initBoss(this)}
+  if(this.boss)this.fitArmor(this.boss,(this.boss.guardian+1)%3)
+ }
+ fitArmor(e,form){
+  // Blackout removes a form. Leave its corresponding armor off.
+  e.armor=form===this.locked?null:form
+  e.armorColor=armorColors[form]
+  e.openUntil=0
+ }
+ // Breaks reward an immediate handoff. Only direct shape strikes can
+ // open a shell. Reflected bolts and passive parts still hit exposed cores.
+ crack(e,form){
+  e.armor=null;e.openUntil=this.time+3;e.opener=form
+  this.breaks++
+  this.p.cd.forEach((_,i)=>{if(i!==form)this.p.cd[i]=0})
+  this.burst(e,30,armorColors[form],true);play('break');this.impact(.2)
+  if(!e.boss){
+    e.shield=false
+    e.vx=e.vz=0
+    state(e,'stunned',1.65)
+  }
  }
  // Trigger timers are armed before payloads dispatch. Impacts from a module
  // can start another chain but cannot recursively fire the same circuit.
@@ -121,7 +144,9 @@ export class Game{
  }
  switch(f){
   const p=this.p
-  if(f===this.locked||f===p.form||p.hop>0||f<0||f>2||this.status!=='play')return
+  if(f===this.locked||f<0||f>2||this.status!=='play')return
+  if(p.hop>0){this.bufferedForm=f;return}
+  if(f===p.form)return
   if(p.dash){p.vx*=.22;p.vz*=.22}
   p.dash=0;p.form=f;p.swap=.135;p.r=[.59,.76,1][f]
   confine(p);play('shift',f);this.trigger('change');this.anchor=0
@@ -179,6 +204,23 @@ export class Game{
  hit(e,d,a,k,pierce=false,source='impact'){
   if(e.hp<=0)return
   const p=this.p,u=this.u
+  const strike=source==='return'?1:strikes.indexOf(source)
+  const shielded=e.shield
+  if(e.armor!=null){
+   if(strike!==e.armor){
+    if(!(e.blockedUntil>this.time)){
+     e.blockedUntil=this.time+.52
+     this.burst(e,8,armorColors[e.armor]);play('ping')
+    }
+    return
+   }
+   this.crack(e,strike)
+   d=Math.max(d,[48,60,62][strike])
+  }else if(e.openUntil>this.time&&strike>=0&&strike!==e.opener){
+   e.openUntil=0
+   d=Math.max(d,48)*2
+   this.burst(e,18,cyan);play('clear')
+  }
   let power=this.attackScale
   if(this.locked===1&&source==='slam')pierce=true
   if(e.shield&&!pierce&&Math.cos(a-e.a)<-.25){this.burst(e,4);return}
@@ -188,7 +230,7 @@ export class Game{
   if(p.bot===5&&e.chill>0&&source==='dash'){
    d+=42;e.chill=0;this.burst(e,18,ice)
   }
-  if(u.shatter&&source==='dash'&&(e.shield||e.boss&&e.stage<2))power*=1+.4*u.shatter
+  if(u.shatter&&source==='dash'&&(shielded||e.boss&&e.stage<2))power*=1+.4*u.shatter
   if(u.momentum)power*=1+Math.min(this.combo,15)*.02
   if(u.fury&&p.hp<p.maxHp*.5)power*=1.28
   if(u.finish&&e.hp<.3*e.maxHp)power*=1.5
@@ -196,7 +238,9 @@ export class Game{
   if(this.overdrive){power*=1.3;this.overdrive=false}
   d=Math.max(1,Math.round(d*power))
   if(e.boss){
+   const stage=e.stage
    bossHit(this,e,d,a,k,pierce)
+   if(e.hp>0&&stage!==e.stage)this.fitArmor(e,(e.guardian+1+e.stage)%3)
   }else{
    if(e.shield&&pierce){e.shield=false;this.burst(e,17,0xaac1c4,true);play('break')}
    this.combo++;e.hp-=d;e.flash=.1
@@ -205,7 +249,8 @@ export class Game{
    else{
     play('hit')
     if(source!=='burn'){
-     if(e.type!=='C'||e.state!=='telegraph')state(e,'stunned',.52)
+     if(e.openUntil>this.time)state(e,'stunned',Math.max(e.timer,.52))
+     else if(e.type!=='C'||e.state!=='telegraph')state(e,'stunned',.52)
      push(e,a,k*(e.type==='C'?.22:1))
     }
    }
@@ -345,6 +390,9 @@ export class Game{
   if(u.brace||p.bot===6)p.inv=Math.max(p.inv,.55)
  }
  controller(input){
+  if(this.bufferedForm!=null&&!this.p.hop){
+   this.switch(this.bufferedForm);this.bufferedForm=null
+  }
   const p=this.p,f=p.form,u=this.u
   for(const k of ['flash','inv','swap'])p[k]=Math.max(0,p[k]-dt)
   for(let i=0;i<3;i++)p.cd[i]=Math.max(0,p.cd[i]-dt)
@@ -396,8 +444,8 @@ export class Game{
      if(first&&p.bot===2)this.pulse(e,2.9,24,amber)
      if(first&&u.spray)for(let i=-1;i<=1;i++)this.shoot(e,p.a+i*.55,18)
     }else{
-     const damage=this.motor[2]+30*(u.studs||0)+(u.drill?55:0)
-     if(damage>0)this.hit(e,damage,angle(p,e),10,p.bot===10||!!u.drill,'boost')
+     const damage=Math.max(e.type==='L'?40:0,this.motor[2])+30*(u.studs||0)+(u.drill?55:0)
+     if(damage>0||e.armor===0||e.openUntil>this.time)this.hit(e,damage,angle(p,e),10,p.bot===10||!!u.drill,'boost')
     }
    }
    if(!p.hop&&!drill&&!(p.dash&&f===1))
@@ -424,7 +472,7 @@ export class Game{
  if(e.state==='approach'){
  e.a=a
  if(d<=range&&e.wait<=0){
- e.sweep=e.type==='L'&&++e.volley%3===0
+ e.sweep=e.type==='L'&&(e.armor===0||++e.volley%3===0)
  state(e,'telegraph',e.sweep?1.25:wind);e.vx=e.vz=0
  }else{
  e.wait-=dt
@@ -435,7 +483,10 @@ export class Game{
  if(e.sweep){
  e.beam=e.a+(.45-e.timer)*1.48
  const offset=angle(e,p)-e.beam
- if(p.form!==0&&Math.cos(offset)>0&&Math.abs(Math.sin(offset)*d)<p.r+.1)this.hurt(damage,e.beam)
+ if(Math.cos(offset)>0&&Math.abs(Math.sin(offset)*d)<p.r+.1){
+   if(p.form!==0)this.hurt(damage,e.beam)
+   else if(e.armor===0)this.hit(e,48,angle(p,e),2,false,'boost')
+ }
  }else if(e.type!=='L'&&e.type!=='C'){
  e.vx=e.vz=0;push(e,e.a,(e.type==='S'?14:10)*pace)
  if(d<r+p.r+.22)this.hurt(damage,e.a)
@@ -453,7 +504,11 @@ export class Game{
  }
  if(e.type==='C'){
  play('slam');this.burst(e,25);this.shake=.17
- if(d<4.35)this.hurt(damage,a)
+ if(d<4.35){
+   // Standing firm in Slab drives the shock back into the anchors.
+   if(e.armor===2&&p.form===2&&!p.hop)this.hit(e,62,angle(p,e),5,false,'slam')
+   else this.hurt(damage,a)
+ }
  }
  }else{
  state(e,'approach',0);e.wait=e.type==='L'?.8:0
@@ -575,9 +630,10 @@ export class Game{
   // In campaign mode the objective and reinforcements share the same clock.
   if(this.queue.length&&(!this.run||this.enemies.length<14)&&
      ((!this.run&&!this.enemies.length)||this.queue[0].at<=this.clock)){
-   const {type,x,z,at}=this.queue.shift()
+   const {type,x,z,at,armor}=this.queue.shift()
    this.clock=Math.max(this.clock,at)
-   this.spawn(type,x,z)
+   const unit=this.spawn(type,x,z)
+   if(armor!=null)this.fitArmor(unit,armor)
   }
   if(this.run)this.systems()
   this.controller(input);this.projectiles()

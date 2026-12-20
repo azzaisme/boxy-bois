@@ -72,6 +72,18 @@ export function deployments(run){
  if(run.room===4)return []
  const {zone,room,route}=run
  const roll=stream(run,70+route.lane),queue=[]
+ // Replace one unit in each of three spaced groups. Use a separate
+ // stream so adding armor never changes route, spawn or reward rolls.
+ const first=run.mode==='campaign'&&!run.chapter&&run.step===0
+ const shuffle=stream(run,812+route.lane)
+ const order=first?[2,0,1]:[0,1,2]
+ if(!first){
+   for(let i=2;i>0;i--){
+     const j=Math.floor(shuffle()*(i+1))
+     ;[order[i],order[j]]=[order[j],order[i]]
+   }
+ }
+ const guards=first?[2,5,8]:[1,4+Math.floor(shuffle()*2),8+Math.floor(shuffle()*3)]
  const groups=11+Math.min(3,zone)+room
  const total=(run.step===0?51:63+zone*2+room*2)+Math.floor(roll()*5)
  const pool=zone===0?['SSSSL','SSSLLG','SSGLSL','SSGGLLC'][room]:
@@ -86,9 +98,11 @@ export function deployments(run){
      if(run.step===0)type=i<5?'S':j===0?'L':'S'
      if(i===0&&j===0&&zone===0&&room>0)type=['S','G','L','C'][room]
      if(j&&type==='C')type='S'
+     const armor=j===0?order[guards.indexOf(i)]:undefined
+     if(armor!=null)type=['L','G','C'][armor]
      const r=type==='C'?8.85:9
      const at=i*total/(groups-1)+j*.48
-     queue.push({type,x:[offset,r,-offset,-r][edge],z:[-r,offset,r,-offset][edge],at})
+     queue.push({type,armor,x:[offset,r,-offset,-r][edge],z:[-r,offset,r,-offset][edge],at})
    }
  }
  if([3,10,20].includes(run.chapter)||[8,16].includes(challenge(run))){

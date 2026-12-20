@@ -1286,10 +1286,42 @@ export function enemy(e,t){
  }
  }
 }
+// Raised hoops leave an opening at wheel height, tall fins guard the
+// flanks, and ground anchors show where a shockwave can lift the shell.
+function plating(e,t,now){
+ if(e.armor==null){
+   if(e.openUntil>now)disc(e.x,e.z,e.r+.29,0x78ffd2,.96,2,.08*(e.openUntil-now)/3)
+   return
+ }
+ const f=e.armor,r=e.r+.24
+ const c=e.blockedUntil>now?0xfff1d5:e.armorColor
+ disc(e.x,e.z,r+.1,c,.91,2,.057)
+ const count=f===2?4:8
+ for(let i=0;i<count;i++){
+   const a=i*pi*2/count+(f===0?t*1.9:f===1?e.a+t*.47:pi/4)
+   const B=model(e.x,0,e.z,a)
+   if(f===0){
+     const y=.87+.07*Math.sin(t*4)
+     B(0,y,r,r*.765,.17,.11,steel)
+     B(0,y+.074,r+.038,r*.72,.071,.09,c,'box',0,0,4)
+     B(0,y+.16,r,.118,.118,.118,c,'sphere',0,0,4)
+   }else if(f===1){
+     B(0,.64,r,r*.59,1,.14,dark)
+     B(0,.62,r+.077,r*.47,.74,.072,steel)
+     for(const side of sides)B(0,.66+side*.36,r+.09,r*.5,.08,.089,c,'box',0,0,4)
+   }else{
+     B(0,.24,r,r*.42,.49,.52,black)
+     B(0,.53,r,r*.38,.16,.44,steel)
+     B(0,.63,r,r*.31,.073,.35,c,'block',0,0,4)
+     B(0,.28,r+.28,r*.29,.126,.04,c,'box',0,0,4)
+   }
+ }
+}
 export function combat(g,t){
  player(g.p,t)
  for(let e of g.enemies){
    if(!e.boss)enemy(e,t)
+   plating(e,t,g.time)
    if(e.tag>0||e.mark>0)disc(e.x,e.z,e.r*1.47,0xffda65,.84,2,.069)
    if(e.chill>0)disc(e.x,e.z,e.r*1.33,0x8edfff,.96,2,.134)
    if(e.burn>0)disc(e.x,e.z,e.r*1.22,0xff8333,.99,2,.127)

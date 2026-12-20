@@ -14,6 +14,18 @@ Choose **Story run** to start on Standard. For a gentler first run, use **Campai
 | Touch | Left stick | Press the floor or use Wedge auto-aim | Hold right button | Tap a form | Pause button |
 | Standard controller | Left stick | Right stick | A or right trigger | Bumpers | Start |
 
+### Breaking armor
+
+Watch for the colored plates and the shape label above a guard. The matching form lights up on the HUD. Ordinary attacks bounce off these defenses.
+
+| Armor | Break it | Alternative |
+|---|---|---|
+| Cyan hoops | Boost into the target as Ball | Roll under the drone’s sweeping beam |
+| Gold plates | Dash through the target as Wedge | Reflect a bolt into the plates |
+| Violet anchors | Slam near the target as Slab | Stay grounded in the Crusher’s blast as Slab |
+
+Each break readies the other two abilities. Hit that same enemy with a different shape within three seconds for a double-damage follow-up. You can select the next shape in midair and the swap will happen on landing. Bosses change armor when each side module breaks. Blackout omits armor for the disabled shape.
+
 Hold to repeat abilities. Ball slips under high beams. Wedge deflects shots aimed at its prow and breaks shields on a dash. Slab resists damage and slams crowds. Each shape has a separate cooldown. At a boss, strike the two cyan modules and hit the core during recovery.
 
 Films have captions, pause and skip controls. Space pauses playback and Enter skips while the canvas has focus. Unlock scenes for replay in **Workshop → Archive**. Find **Radio log** there, during a campaign pause, or before the final decision to reread transmissions. Key bindings, music volume and reduced motion are in **Controls → Settings**.

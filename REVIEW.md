@@ -26,7 +26,13 @@ Run node qa/regressions.mjs for overlap damage, boss targeting, form orders, saf
 
 Run python3 qa/input.py with the preview on port 3000 for keyboard and gamepad navigation, launch gating, radio history, touch HUD layout, difficulty drafts, free rewards and stale-save behavior. HUD bounds were checked at 568×320, 640×360, 844×390, 390×844 and 360×640. Hardware gamepads and physical phones have not been tested.
 
-## Duration
+## Shape balance
+
+`node qa/shapes.mjs` uses the same opening-room route, aim and movement strategy across six seeds. Each fixed form cleared zero rooms. A pilot that read the armor labels cleared six. The test also checks module transitions for 26 bosses, alternate counters and buffered form switches.
+
+Story cleared all 22 chapters in 10h 31m of combat. The updated Standard pilot cleared 18 of 22 independent chapter attempts. Clears took 28m 15s to 32m 00s. All 12 Blackout schedules completed in the hull-refill timing harness.
+
+## Duration before the armor update
 
 An automated player using Seven followed mission markers, attacked the closest enemy, changed shapes, repaired and chose parts after each clear. It ran the actual fixed-step combat simulation at 60 ticks per second. Chapter seeds were 14 to 35. Workshop tools were assigned one more rank per chapter up to five. Tests model successful combat time separately from films, menus, reading, retries and real-world frame rate.
 

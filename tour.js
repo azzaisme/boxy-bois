@@ -70,7 +70,7 @@ export function tune(g){
  if(n===9||n===20||t===16)g.attackScale*=n===9?1.35:1.25
  if(n===13)g.armorScale*=1.15
  if(n===6||t===1)g.pace*=1.18
- if(t===12){g.locked=r.step%3;if(p.form===g.locked)g.switch((p.form+1)%3)}
+ if(t===12){g.locked=r.step%3;if(g.boss?.armor===g.locked)g.boss.armor=null;if(p.form===g.locked)g.switch((p.form+1)%3)}
  g.coolRate=t===1?2:n===9?.78:t===12||n===6||n===15?1.35:1
  g.storm=[2,11,18].includes(n)||[6,16].includes(t)
  g.resupply=[13,18,21].includes(n)||t===13

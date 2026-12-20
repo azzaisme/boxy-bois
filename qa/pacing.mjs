@@ -1,3 +1,4 @@
+import {engage} from './pilot.mjs'
 import {simulate,tune} from '../tour.js'
 import {Game} from '../entities.js'
 import {dist,angle} from '../physics.js'
@@ -27,13 +28,7 @@ for(let chapter=+process.argv[2]||0;chapter<216;chapter+=+process.argv[3]||1){
    let walk=!!target&&dist(target,p)>.4
    let dir=target?angle(p,target):0
    let a=enemy?angle(p,enemy):dir
-   if(!p.hop&&!p.dash){
-    if(g.locked!==1&&!p.cd[1]&&d<=(p.bot===1?6:5))g.switch(1)
-    else if(g.locked!==2&&!p.cd[2]&&d<=3.6)g.switch(2)
-    else if(d>5&&target)g.switch(0)
-    else if(g.locked===1)g.switch(2)
-   }
-   let fire=p.form===2&&d<=3.6||p.form===1&&d<=5
+   let fire=engage(g,enemy)
    p.hp=p.maxHp
    simulate(g,1/60,{a,x:walk?Math.sin(dir):0,z:walk?Math.cos(dir):0,fire})
    if(i%50===0){

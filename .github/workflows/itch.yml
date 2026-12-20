@@ -25,6 +25,8 @@ jobs:
       - name: Check and build
         run: |
           node tests.mjs
+          node qa/shapes.mjs
+          node qa/regressions.mjs
           node qa/motion.mjs
           python3 qa/export.py
           test "$(find dist -name 'ost-*.mp3' | wc -l)" -eq 101

@@ -37,9 +37,12 @@ for(const side of [-1,1]){
  const g=new Game({zone:0,step:4,site:0,room:4,seed:1})
  const b=g.boss
  Object.assign(b,{x:0,z:0,a:0});g.p.x=side*5
+ // Open the plate before measuring which module the projectile hits.
+ g.hit(b,60,0,0,true,'dash')
+ const difference=b.parts[1].hp-b.parts[0].hp
  g.shoot({x:-3,z:0},Math.PI/2,50)
  for(let i=0;i<4;i++)g.projectiles()
- assert.equal(b.parts[1].hp-b.parts[0].hp,50)
+ assert.equal(b.parts[1].hp-b.parts[0].hp-difference,50)
 }
 for(let form=0;form<3;form++){
  const r={mode:'campaign',chapter:7,step:24,zone:4,room:4,route:{kind:'boss'},seed:1};locate(r)

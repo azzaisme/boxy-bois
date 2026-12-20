@@ -354,7 +354,7 @@ function loadout(){
 function help(){
  show('help')
  const intro=touch?'<p>Drag the left stick to move. Tap a shape to switch. Hold Dash in Wedge to ram the nearest guard, or press the floor to aim and attack. Ball boosts past danger. Slab slams crowds.</p><details><summary>Keyboard, mouse and gamepad</summary>':''
- menu('Controls',intro+'<dl><dt>'+bindings.slice(0,4).map(keyName).join('')+' / Arrows</dt><dd>Move around the bay</dd><dt>Mouse</dt><dd>Aim your bot</dd><dt>Click / '+keyName(bindings[4])+'</dt><dd>Use ability · hold to repeat</dd><dt>'+keyName(bindings[5])+' · Ball</dt><dd>Boost past blasts and roll under high beams</dd><dt>'+keyName(bindings[6])+' · Wedge</dt><dd>Dash through shields. Face bolts to reflect.</dd><dt>'+keyName(bindings[7])+' · Slab</dt><dd>Slam nearby bots and resist damage</dd><dt>Wheel</dt><dd>Cycle shapes</dd><dt>Esc / '+keyName(bindings[8])+'</dt><dd>Pause or resume</dd></dl><p>Gamepad · Left stick moves, right stick aims, A activates, shoulders cycle, Start pauses.</p>'+(touch?'</details>':'')+'<p>Bring Pip home in Act I. Choose Campaign to advance or replay a chapter. Follow cyan signals and clear all guards. Buy run parts with scrap. Bolts stay in your workshop.</p>',[['Back',back],['Settings',settings]])
+ menu('Controls',intro+'<dl><dt>'+bindings.slice(0,4).map(keyName).join('')+' / Arrows</dt><dd>Move around the bay</dd><dt>Mouse</dt><dd>Aim your bot</dd><dt>Click / '+keyName(bindings[4])+'</dt><dd>Use ability · hold to repeat</dd><dt>'+keyName(bindings[5])+' · Ball</dt><dd>Boost past blasts and roll under high beams</dd><dt>'+keyName(bindings[6])+' · Wedge</dt><dd>Dash through shields. Face bolts to reflect.</dd><dt>'+keyName(bindings[7])+' · Slab</dt><dd>Slam nearby bots and resist damage</dd><dt>Wheel</dt><dd>Cycle shapes</dd><dt>Esc / '+keyName(bindings[8])+'</dt><dd>Pause or resume</dd></dl><p>Gamepad · Left stick moves, right stick aims, A activates, shoulders cycle, Start pauses.</p>'+(touch?'</details>':'')+'<p>Match the armor label with an ability. Boost under cyan hoops or duck the high beam in Ball. Dash through gold plates or reflect a bolt in Wedge. Slam violet anchors in Slab or brace against a Crusher blast. Breaking armor readies your other shapes. Hit the same target with a different shape within 3 seconds for double damage. Follow cyan signals and clear all guards. Buy run parts with scrap. Bolts stay in your workshop.</p>',[['Back',back],['Settings',settings]])
 }
 function settings(){
  show('settings')
@@ -521,6 +521,10 @@ function exitDialog(){
  else pause()
 }
 function swap(i){if(mode==='play')game.switch(i)}
+function cycleForm(step){
+ const next=((game.bufferedForm??game.p.form)+step)%3
+ swap(next===game.locked?(next+step)%3:next)
+}
 $('#shop').onclick=()=>{workTab='Chassis';workshop()}
 $('#challenge').onclick=()=>{pickedMode='campaign';selectMode()}
 $('#start').onclick=start;$('#help').onclick=help;$('#pause').onclick=pause
@@ -582,7 +586,7 @@ addEventListener('keydown',e=>{
  if(/^Digit[123]$/.test(code))swap(Number(code.at(-1))-1)
 })
 addEventListener('keyup',e=>keys.delete(action(e.code)))
-addEventListener('wheel',e=>{if(mode==='play')swap((game.p.form+(e.deltaY>0?1:2))%3)})
+addEventListener('wheel',e=>{if(mode==='play')cycleForm(e.deltaY>0?1:2)})
 function steer(e){
  const rect=stick.getBoundingClientRect()
  const x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2
@@ -644,7 +648,7 @@ function readPad(){
    const x=axis(2),y=axis(3)
    padAim=x||y?Math.atan2(x+y,y-x):null
    if(padX||padY||padAim!==null)mouse=null
-   if(pressed(4)||pressed(5))swap((game.p.form+(pressed(5)?1:2))%3)
+   if(pressed(4)||pressed(5))cycleForm(pressed(5)?1:2)
    padFire=buttons[0]||buttons[7]
    if(pressed(0)||pressed(7)){queued=true;assist=false}
    if(pressed(3))$('#sound').click()
@@ -685,6 +689,41 @@ function edgeWarnings(){
  }
  for(let i=count;i<indicators.length;i++)indicators[i].hidden=true
 }
+const armorTags=[]
+function armorHud(g){
+ let count=0,nearest=Infinity,match=-1
+ for(const e of g.enemies){
+   const f=e.armor,broken=f==null&&e.openUntil>g.time
+   if(e.hp<=0||f==null&&!broken)continue
+   const dx=matrix[0]*e.x+matrix[8]*e.z+matrix[12]
+   const dy=-(matrix[1]*e.x+matrix[9]*e.z+matrix[13])
+   const x=(dx+1)*innerWidth/2
+   const y=(dy+1)*innerHeight/2
+   const d=(g.p.x-e.x)**2+(g.p.z-e.z)**2
+   if(!broken&&d<nearest){nearest=d;match=f}
+   if(!armorTags[count]){
+     const tag=document.createElement('div')
+     tag.className='armorTag'
+     $('#hud').append(tag)
+     armorTags.push(tag)
+   }
+   const tag=armorTags[count++]
+   tag.hidden=false
+   const color=broken?'#78ffd2':'#'+e.armorColor.toString(16).padStart(6,'0')
+   tag.style.color=color
+   const edge=Math.min(83,innerWidth*.21)
+   tag.style.left=clamp(x,edge,innerWidth-edge)+'px'
+   tag.style.top=clamp(y-(e.r+.85)*innerWidth*matrix[0]*.92,innerHeight*.2,innerHeight*.77)+'px'
+   const ability=chassis[g.p.bot].abilities[f]
+   const prompt=broken?'Swap · 2× DMG · '+Math.ceil(e.openUntil-g.time)+'s':
+     forms[f]+' · '+(f===0&&e.sweep&&['telegraph','attack'].includes(e.state)?'Duck beam':f===2&&!e.boss&&e.state==='telegraph'?'Brace or slam':ability)
+   const text=e.blockedUntil>g.time&&!broken?'Blocked! '+prompt:prompt
+   if(tag.textContent!==text)tag.textContent=text
+   tag.classList.toggle('blocked',e.blockedUntil>g.time&&!broken)
+ }
+ for(let i=count;i<armorTags.length;i++)armorTags[i].hidden=true
+ return match
+}
 function hud(){
  let p=game.p
  label('#ability',p.cd[p.form]>.01?p.cd[p.form].toFixed(1)+'s':chassis[p.bot].abilities[p.form])
@@ -697,8 +736,10 @@ function hud(){
  $('#decay').style.transform='scaleX('+Math.min(1,game.decay/(3+1.5*(game.u.timer||0)))+')'
  missionHud()
  edgeWarnings()
+ const match=armorHud(game)
  slots.forEach((b,i)=>{
  b.disabled=i===game.locked
+ b.classList.toggle('counter',match===i)
  b.classList.toggle('active',i===p.form)
  const active=String(i===p.form)
  if(b.getAttribute('aria-pressed')!==active)b.setAttribute('aria-pressed',active)
@@ -717,10 +758,11 @@ function tick(){
  let len=Math.SQRT2*Math.max(1,Math.hypot(h,v)),x=(h+v)/len,z=(v-h)/len
  let a=mouse?Math.atan2(dx,dz):x||z?Math.atan2(x,z):p.a
  if(padAim!==null)a=padAim
- if(assist&&p.form===1&&padAim===null&&!mouse&&(held||queued)&&game.enemies.length){
+ if(assist&&(p.form===1||p.form===0)&&padAim===null&&!mouse&&(held||queued)&&game.enemies.length){
    const distance=e=>(p.x-e.x)**2+(p.z-e.z)**2
-   let target=game.enemies.reduce((best,e)=>distance(e)<distance(best)?e:best)
-   a=Math.atan2(target.x-p.x,target.z-p.z)
+   const counters=game.enemies.filter(e=>e.armor===p.form&&distance(e)<32)
+   const target=(counters.length?counters:game.enemies).reduce((best,e)=>distance(e)<distance(best)?e:best)
+   if(p.form===1||counters.length)a=Math.atan2(target.x-p.x,target.z-p.z)
  }
  if(game.awaitingInput){
    if(!h&&!v&&!queued&&!held&&!padFire&&!keys.has('Space'))return
