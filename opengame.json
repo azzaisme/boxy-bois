@@ -1,0 +1,14 @@
+{
+  "$schema": "https://opengame.io/schema/opengame.json",
+  "title": "Boxy Bois",
+  "tagline": "Save your little brother, rebuild the workshop and uncover a conspiracy in a four-act shapeshifting roguelite.",
+  "description": "auto",
+  "genre": "auto",
+  "kind": "game",
+  "controls": "auto",
+  "players": "auto",
+  "build": {
+    "output": "dist",
+    "command": "python3 qa/export.py"
+  }
+}

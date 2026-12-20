@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boxy Bois · Last Shift</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas></canvas><div id="shade"></div>
+<div id="home">
+<svg viewBox="-11 -7 732 178" id="logo" aria-label="Boxy Bois" role="img">
+<defs>
+<linearGradient id="ivory" x2=".18" y2="1">
+<stop stop-color="#fffff3"/><stop offset=".48" stop-color="#eae8da"/><stop offset=".53" stop-color="#d6d6ce"/><stop offset="1" stop-color="#abaeac"/>
+</linearGradient>
+<linearGradient id="ochre" x2=".15" y2="1">
+<stop stop-color="#ffe075"/><stop offset=".45" stop-color="#ffbc20"/><stop offset=".52" stop-color="#ffb215"/><stop offset="1" stop-color="#e88408"/>
+</linearGradient>
+<linearGradient id="alloy" x2=".27" y2="1">
+<stop stop-color="#ffffff"/><stop offset=".46" stop-color="#b3c0c3"/><stop offset=".52" stop-color="#78838d"/><stop offset="1" stop-color="#343940"/>
+</linearGradient>
+<g id="bolt">
+<circle cy="1.2" r="7.7" fill="#fffad1" opacity=".53"/>
+<circle r="7.6" fill="#242426"/>
+<circle r="6" fill="#070d16"/>
+<path d="M-5.7 0L-2.85 -5H2.85L5.7 0L2.85 5H-2.85Z" fill="url(#alloy)"/>
+<path d="M-2.5 0L-1.25 -2H1.25L2.5 0L1.25 2H-1.25Z" fill="#232732"/>
+</g>
+</defs>
+<g id="cast" transform="translate(24 2) skewX(-10)" stroke-linejoin="round"></g>
+</svg>
+<script>
+{
+// Clockwise face contours, counterclockwise openings and bolt centers.
+const blocks={
+ B:['0,0 64,0 79,15 79,55 68,66 80,78 80,120 65,135 0,135','31,26 31,53 48,53 48,26','31,80 31,109 49,109 49,80'],
+ O:['0,15 15,0 66,0 81,15 81,120 66,135 15,135 0,120','31,28 31,107 50,107 50,28'],
+ X:['0,0 33,0 45,41 57,0 90,0 66,66 91,135 57,135 45,91 33,135 0,135 24,66'],
+ Y:['0,0 33,0 46,52 59,0 92,0 62,84 62,135 30,135 30,84'],
+ I:['0,0 32,0 32,135 0,135'],
+ S:['0,15 15,0 62,0 76,14 76,42 45,42 45,27 31,27 31,51 62,58 76,72 76,120 61,135 14,135 0,121 0,92 31,92 31,108 45,108 45,82 14,75 0,61']
+}
+const bolts={B:[[15,15],[15,120],[56,67]],O:[[19,16],[62,119]],X:[[20,15],[71,120]],Y:[[21,15],[71,15],[46,119]],I:[[16,15],[16,120]],S:[[17,17],[59,118]]}
+let seed=83
+const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+const poly=(points,color)=>'<polygon points="'+points.join(' ')+'" fill="'+color+'"/>'
+function letter(key,x,amber){
+ const loops=blocks[key].map(line=>line.split(' ').map(p=>p.split(',').map(Number)))
+ const outline=loops.map(loop=>'M'+loop.join('L')+'Z').join('')
+ let body='',rim='',chips='',face=''
+ for(const loop of loops){
+   const normals=loop.map(([u,v],i)=>{
+     const [X,Y]=loop[(i+1)%loop.length],len=Math.hypot(X-u,Y-v)
+     return [(v-Y)/len,(X-u)/len]
+   })
+   const inset=loop.map(([u,v],i)=>{
+     const [a,b]=normals.at(i-1),[c,d]=normals[i],w=4.5/(1+a*c+b*d)
+     return [u+(a+c)*w,v+(b+d)*w]
+   })
+   face+='M'+inset.join('L')+'Z'
+   loop.forEach(([u,v],i)=>{
+     const j=(i+1)%loop.length,[X,Y]=loop[j],[a,b]=normals[i]
+     if(a*12+b*16<0){
+       body+=poly([[u,v],[X,Y],[X+12,Y+16],[u+12,v+16]],b<-.93?'#35404b':a<-.95?'#63707d':b<0?'#475461':'#75808a')
+     }
+     let paint=amber?['#fff6ac','#ffce53','#a8580b','#713500']:['#ffffff','#efefe8','#8b9194','#606975']
+     rim+=poly([[u,v],[X,Y],inset[j],inset[i]],paint[b>.8?0:a>.5?1:a<-.8?2:3])
+     for(let k=0;k<Math.hypot(X-u,Y-v)/20;k++){
+       const t=rand(),w=.7+rand()**3*5
+       const px=u+t*(X-u),py=v+t*(Y-v)
+       const pts=[]
+       for(let q=0;q<12;q++){
+         let r=w*(.38+rand()*.85),s=Math.cos(q*.524)*r*1.6,h=(Math.sin(q*.524)*r+w*.7)
+         pts.push([(px+s*b+h*a).toFixed(1),(py-s*a+h*b).toFixed(1)])
+       }
+       chips+=poly(pts,rand()>.54?'#343637':'#64605b')
+     }
+   })
+ }
+ for(let i=0;i<170;i++){
+   let a=rand()*90,b=rand()*135,l=.3+rand()**9*10
+   chips+='<path d="M'+a.toFixed(1)+' '+b.toFixed(1)+'l'+l.toFixed(1)+' '+(-l*.63).toFixed(1)+'" stroke="#443e38" opacity=".55" stroke-width="'+(.4+rand()).toFixed(1)+'"/>'
+ }
+ let id='cast'+x
+ return '<g transform="translate('+x+' 0)"><clipPath id="'+id+'"><path d="'+outline+'"/></clipPath>'+
+ '<path d="'+outline+'" transform="translate(12 16)" stroke="#070b10" stroke-width="7"/>'+body+
+ '<path d="'+outline+'" stroke="#111419" stroke-width="6" fill="#777"/>'+rim+
+ '<path d="'+face+'" fill="url(#'+(amber?'ochre':'ivory')+')" stroke="#402c1740" stroke-width="1.2"/>'+
+ '<g clip-path="url(#'+id+')">'+chips+'</g>'+
+ bolts[key].map(([u,v])=>'<use href="#bolt" x="'+u+'" y="'+v+'"/>').join('')+'</g>'
+}
+document.getElementById('cast').innerHTML=[...'BOXYBOIS'].map((key,i)=>letter(key,[0,88,176,271,391,479,569,610][i],i>=4)).reverse().join('')
+}
+</script>
+<div class="subtitle"><i></i>LAST SHIFT<i></i></div>
+<p id="hook">Pip is on the furnace line. Break five locks and bring your little brother home.</p>
+<nav class="launch">
+<button id="start" class="primary"><svg viewBox="0 0 24 24"><path d="M5 2L21 12L5 22Z" fill="currentColor"/></svg><span>Story run</span></button>
+<button id="shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 4L17 8L14 7L13 4L16 1Q8 0 9 9L2 16Q-1 22 6 21L14 13Q23 14 21 4Z"/><circle cx="5" cy="18" r=".7"/></svg>Workshop</button>
+</nav>
+<nav class="subnav">
+<button id="challenge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3H18V9A6 6 0 0 1 6 9ZM6 5H2Q2 12 7 12M18 5H22Q22 12 17 12M12 15V21M6 21H18"/></svg>Run modes</button>
+<button id="story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 6L9 3L15 6L22 3V18L15 21L9 18L2 21ZM9 3V18M15 6V21"/></svg>Campaign</button>
+<button id="help"><svg viewBox="0 0 28 22" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="26" height="18" rx="2"/><path stroke-dasharray="3 2" d="M5 7H24M5 11H24"/><path d="M9 15H19"/></svg>Controls</button>
+</nav>
+</div>
+<div id="yard" hidden><header>Seven &amp; Pip <small></small></header><button id="yardExit">Title</button><button id="observatory">Planetarium</button><div id="stops"></div><p>Drive to a station or select its sign</p></div>
+<div id="film" hidden>
+ <div id="sceneName"></div>
+ <div id="caption"><b></b><span></span></div>
+ <nav><button id="holdFilm">Pause</button><button id="skip">Skip ▸▸</button></nav>
+ <div id="filmTime"></div>
+</div>
+<div id="saveNotice" hidden>Storage unavailable · This session only</div>
+<div id="tools">
+<button id="sound" aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 9H6L12 4V20L6 15H2Z"/><path id="waves" stroke="currentColor" stroke-width="2" fill="none" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/></svg></button>
+<button id="full" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
+<button id="pause" hidden aria-label="Pause"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 4H10V20H5ZM14 4H19V20H14Z"/></svg></button></div>
+<div id="hud" hidden><div id="sector"><span></span><b></b><div id="health"><div></div></div><small></small></div>
+<div id="radio"><b></b><span></span></div><div id="target" hidden></div>
+<section><b id="integrity"></b><meter aria-label="Integrity" min="0" max="100"></meter><p id="stats"></p></section><aside><b id="combo">Combo <em></em></b><div id="decay"></div></aside><footer></footer><div id="stick" aria-hidden="true"><i></i></div><button id="ability" aria-label="Use ability">Dash</button><strong id="objective"></strong></div>
+<div id="modal" hidden><article role="dialog" aria-modal="true" aria-labelledby="dialog-title"></article></div>
+<dialog id="conflict"><h2>Newer save found</h2><p>Another tab updated your game. Reload to use its progress. This tab cannot overwrite that save.</p><button>Reload</button></dialog>
+<div id="boot" role="status">Loading repair bay…</div>
+<script type="module">
+const canvas=document.querySelector('canvas'),boot=document.querySelector('#boot')
+function unavailable(message){
+ document.querySelector('#film').hidden=true
+ document.querySelector('#home').hidden=true
+ document.querySelector('#tools').hidden=true
+ document.querySelector('#hud').hidden=true
+ document.querySelector('#modal').hidden=true
+ boot.hidden=false
+ boot.textContent=message
+ const retry=document.createElement('button')
+ retry.textContent='Reload'
+ retry.onclick=()=>location.reload()
+ boot.append(retry)
+}
+canvas.addEventListener('webglcontextlost',e=>{
+ e.preventDefault()
+ unavailable('Graphics connection lost. Reload to restart Boxy Bois.')
+})
+try{
+ if(!canvas.getContext('webgl2',{alpha:false,antialias:true}))unavailable('Boxy Bois needs WebGL 2. Enable graphics acceleration or try another browser.')
+ else{await import('./main.js');boot.hidden=true}
+}catch(error){
+ console.error(error)
+ unavailable('The repair bay could not load. Check your connection and reload.')
+}
+</script>
+</body></html>

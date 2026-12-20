@@ -1,0 +1,15 @@
+.agents/
+.aws/
+.codex/
+.git/
+qa/
+library-files/
+scratch/
+shared/
+*.zip
+*.py
+*.md
+*.mjs
+skills-lock.json
+
+.github/

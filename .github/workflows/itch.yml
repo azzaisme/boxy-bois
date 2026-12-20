@@ -1,0 +1,53 @@
+name: Publish Boxy Bois web game
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: itch-web
+  cancel-in-progress: false
+
+jobs:
+  web:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check and build
+        run: |
+          node tests.mjs
+          node qa/motion.mjs
+          python3 qa/export.py
+          test "$(find dist -name 'ost-*.mp3' | wc -l)" -eq 101
+      - name: Install itch.io Butler
+        run: |
+          curl --fail --location --retry 3 https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default -o "$RUNNER_TEMP/butler.zip"
+          unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/itch"
+          chmod +x "$RUNNER_TEMP/itch/butler"
+          "$RUNNER_TEMP/itch/butler" -V
+      - name: Send the web build to the configured itch.io channel
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY || secrets.ITCH_BUTLER_API_KEY || secrets.BUTLER_KEY }}
+          TARGETS: ${{ vars.ITCH_TARGET || secrets.ITCH_TARGET || vars.ITCH_WEB_TARGET || secrets.ITCH_WEB_TARGET || vars.BUTLER_TARGET || secrets.BUTLER_TARGET || vars.ITCH_TARGETS || secrets.ITCH_TARGETS || vars.BUTLER_TARGETS || secrets.BUTLER_TARGETS }}
+        run: |
+          set -euo pipefail
+          : "${BUTLER_API_KEY:?Missing BUTLER_API_KEY}"
+          : "${TARGETS:?Missing ITCH_TARGET or ITCH_TARGETS}"
+          mapfile -t channels < <(printf '%s\n' "$TARGETS" | tr ', ' '\n' | sed '/^$/d')
+          (( ${#channels[@]} > 0 ))
+          for target in "${channels[@]}"; do
+            [[ "$target" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*/[a-zA-Z0-9_-]+(:[a-zA-Z0-9_-]+)?$ ]] || { echo 'Expected owner/game:channel'; exit 1; }
+          done
+          for target in "${channels[@]}"; do
+            [[ "$target" == *:* ]] || target="$target:html5"
+            "$RUNNER_TEMP/itch/butler" push dist "$target" --userversion "$GITHUB_SHA"
+          done
