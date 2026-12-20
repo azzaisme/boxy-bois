@@ -56,9 +56,9 @@ jobs:
               sleep "$delay"
               report=$("$RUNNER_TEMP/itch/butler" status "$target")
               printf '%s\n' "$report"
-              if ! grep -Eiq 'processing|pending build [0-9]+|queued|building' <<< "$report"; then break; fi
+              if ! grep -Eiq '• #|processing|pending build [0-9]+|queued|building' <<< "$report"; then break; fi
             done
-            if grep -Eiq 'processing|pending build [0-9]+|queued|building|failed' <<< "$report"; then
+            if grep -Eiq '• #|processing|pending build [0-9]+|queued|building|failed|✗ #' <<< "$report"; then
               echo 'Check itch.io build status'
               exit 1
             fi
